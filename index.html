@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<link id="appIcon" rel="apple-touch-icon">
+<script>
+(function(){
+  var c=document.createElement('canvas');c.width=180;c.height=180;
+  var x=c.getContext('2d');
+  var g=x.createLinearGradient(0,0,180,180);
+  g.addColorStop(0,'#38bdf8');
+  g.addColorStop(1,'#0284c7');
+  x.fillStyle=g;x.fillRect(0,0,180,180);
+  x.fillStyle='#facc15';
+  x.beginPath();x.arc(112,68,26,0,Math.PI*2);x.fill();
+  x.fillStyle='#ffffff';
+  x.beginPath();
+  x.arc(72,108,24,0,Math.PI*2);
+  x.arc(98,98,28,0,Math.PI*2);
+  x.arc(124,108,22,0,Math.PI*2);
+  x.fillRect(72,106,52,26);
+  x.fill();
+  document.getElementById('appIcon').href=c.toDataURL('image/png');
+})();
+</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="your weather">
+<title>Your Weather</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;min-height:100%;background:#0b0d14;color:#f1f5f9;font-family:-apple-system,sans-serif}
+.wrap{max-width:480px;margin:0 auto;padding:12px;display:flex;flex-direction:column;gap:12px}
+header{display:flex;justify-content:space-between;align-items:center}
+.brand{font-weight:800;font-size:16px;color:#38bdf8}
+.sbar{display:flex;gap:6px}
+input{flex:1;min-width:0;background:#141824;border:1px solid #283046;color:#f1f5f9;padding:9px 12px;border-radius:12px;font-size:15px;outline:none}
+.btn{background:#1e2436;border:1px solid #283046;color:#f1f5f9;padding:8px 11px;border-radius:12px;font-size:13px;font-weight:700;white-space:nowrap}
+.btn.acc{background:#38bdf8;color:#0b0d14;border:none}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.chips::-webkit-scrollbar{display:none}
+.chip{background:#141824;border:1px solid #283046;color:#cbd5e1;padding:5px 11px;border-radius:99px;font-size:12px;white-space:nowrap;flex-shrink:0}
+.hero{background:linear-gradient(135deg,#0284c7,#1e3a8a);border-radius:22px;padding:20px;text-align:center;box-shadow:0 10px 25px rgba(2,132,199,.25)}
+.city{font-size:18px;font-weight:800;margin-bottom:4px}
+.desc{font-size:13px;color:#bae6fd;margin-bottom:10px}
+.temp{font-size:56px;font-weight:800;line-height:1;margin:8px 0}
+.meta{display:flex;justify-content:center;gap:16px;font-size:13px;color:#e0f2fe;margin-top:10px}
+.card{background:#141824;border:1px solid #283046;border-radius:18px;padding:14px}
+.ctitle{font-size:12px;color:#94a3b8;font-weight:700;margin-bottom:10px}
+.hourly{display:flex;gap:12px;overflow-x:auto;padding-bottom:4px}
+.hourly::-webkit-scrollbar{display:none}
+.hitem{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:52px;background:#1e2436;padding:8px 6px;border-radius:12px;font-size:12px}
+.drow{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #1e2436;font-size:14px}
+.drow:last-child{border-bottom:none}
+.hl{display:flex;gap:8px;font-weight:700}
+.hi{color:#fb923c}
+.lo{color:#38bdf8}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">🌤 Your Weather</div>
+    <button class="btn" onclick="useGPS()">📍 現在地</button>
+  </header>
+  <div class="sbar">
+    <input id="q" placeholder="都市名を入力（例：掛川、東京、大阪）">
+    <button class="btn acc" onclick="searchCity()">検索</button>
+  </div>
+  <div class="chips">
+    <button class="chip" onclick="loadPreset('掛川',34.77,138.01)">掛川</button>
+    <button class="chip" onclick="loadPreset('静岡',34.97,138.38)">静岡</button>
+    <button class="chip" onclick="loadPreset('東京',35.68,139.76)">東京</button>
+    <button class="chip" onclick="loadPreset('名古屋',35.18,136.90)">名古屋</button>
+    <button class="chip" onclick="loadPreset('大阪',34.69,135.50)">大阪</button>
+    <button class="chip" onclick="loadPreset('福岡',33.59,130.40)">福岡</button>
+    <button class="chip" onclick="loadPreset('札幌',43.06,141.35)">札幌</button>
+  </div>
+  <div class="hero">
+    <div id="city" class="city">読み込み中...</div>
+    <div id="desc" class="desc">--</div>
+    <div id="ico" style="font-size:48px">⛅</div>
+    <div id="temp" class="temp">--°</div>
+    <div class="meta">
+      <span id="hum">湿度 --%</span>
+      <span id="wind">風速 --m/s</span>
+      <span id="rain">降水確率 --%</span>
+    </div>
+  </div>
+  <div class="card">
+    <div class="ctitle">⏰ 1時間ごとの予報</div>
+    <div id="hourly" class="hourly"></div>
+  </div>
+  <div class="card">
+    <div class="ctitle">📅 7日間の天気予報</div>
+    <div id="daily"></div>
+  </div>
+</div>
+<script>
+function wInfo(code) {
+  if (code === 0) return { t: '快晴', i: '☀️' };
+  if (code === 1 || code === 2) return { t: '晴れ時々くもり', i: '🌤' };
+  if (code === 3) return { t: 'くもり', i: '☁️' };
+  if (code === 45 || code === 48) return { t: '霧', i: '🌫' };
+  if (code >= 51 && code <= 57) return { t: '霧雨', i: '🌦' };
+  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return { t: '雨', i: '🌧' };
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return { t: '雪', i: '❄️' };
+  if (code >= 95) return { t: '雷雨', i: '⛈' };
+  return { t: '晴れ', i: '⛅' };
+}
+
+async function fetchWeather(name, lat, lon) {
+  document.getElementById('city').textContent = name;
+  document.getElementById('desc').textContent = '最新の天気を取得中...';
+  localStorage.setItem('yw_last', JSON.stringify({ name: name, lat: lat, lon: lon }));
+  try {
+    var host = ['api', 'open-meteo', 'com'].join('.');
+    var url = location.protocol + '//' + host + '/v1/forecast?latitude=' + lat + '&longitude=' + lon +
+      '&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m' +
+      '&hourly=temperature_2m,weather_code,precipitation_probability' +
+      '&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=Asia%2FTokyo&wind_speed_unit=ms';
+    var res = await fetch(url);
+    var data = await res.json();
+    var cur = data.current;
+    var info = wInfo(cur.weather_code);
+    document.getElementById('desc').textContent = info.t;
+    document.getElementById('ico').textContent = info.i;
+    document.getElementById('temp').textContent = Math.round(cur.temperature_2m) + '°';
+    document.getElementById('hum').textContent = '湿度 ' + cur.relative_humidity_2m + '%';
+    document.getElementById('wind').textContent = '風速 ' + cur.wind_speed_10m + 'm/s';
+
+    var nowIso = cur.time.slice(0, 13);
+    var hTimes = data.hourly.time;
+    var startIdx = 0;
+    for (var i = 0; i < hTimes.length; i++) {
+      if (hTimes[i].slice(0, 13) >= nowIso) { startIdx = i; break; }
+    }
+    var curRain = data.hourly.precipitation_probability[startIdx] || 0;
+    document.getElementById('rain').textContent = '降水確率 ' + curRain + '%';
+
+    var hBox = document.getElementById('hourly');
+    hBox.innerHTML = '';
+    for (var j = startIdx; j < Math.min(startIdx + 24, hTimes.length); j++) {
+      var hh = hTimes[j].slice(11, 13) + '時';
+      var hi = wInfo(data.hourly.weather_code[j]);
+      var ht = Math.round(data.hourly.temperature_2m[j]) + '°';
+      var div = document.createElement('div');
+      div.className = 'hitem';
+      div.innerHTML = '<span style="color:#94a3b8">' + hh + '</span><span style="font-size:20px">' + hi.i + '</span><b>' + ht + '</b>';
+      hBox.appendChild(div);
+    }
+
+    var dBox = document.getElementById('daily');
+    dBox.innerHTML = '';
+    var days = ['日', '月', '火', '水', '木', '金', '土'];
+    var dTimes = data.daily.time;
+    for (var k = 0; k < dTimes.length; k++) {
+      var dt = new Date(dTimes[k] + 'T00:00:00');
+      var label = k === 0 ? '今日' : (dt.getMonth() + 1) + '/' + dt.getDate() + '(' + days[dt.getDay()] + ')';
+      var di = wInfo(data.daily.weather_code[k]);
+      var mx = Math.round(data.daily.temperature_2m_max[k]);
+      var mn = Math.round(data.daily.temperature_2m_min[k]);
+      var row = document.createElement('div');
+      row.className = 'drow';
+      row.innerHTML = '<span style="width:90px">' + label + '</span><span style="font-size:20px">' + di.i + '</span><div class="hl"><span class="hi">' + mx + '°</span><span class="lo">' + mn + '°</span></div>';
+      dBox.appendChild(row);
+    }
+  } catch (e) {
+    document.getElementById('desc').textContent = '取得エラー（通信状況を確認してね）';
+  }
+}
+
+function loadPreset(name, lat, lon) {
+  fetchWeather(name, lat, lon);
+}
+
+async function searchCity() {
+  var q = document.getElementById('q').value.trim();
+  if (!q) return;
+  try {
+    var ghost = ['geocoding-api', 'open-meteo', 'com'].join('.');
+    var url = location.protocol + '//' + ghost + '/v1/search?name=' + encodeURIComponent(q) + '&count=1&language=ja&format=json';
+    var res = await fetch(url);
+    var data = await res.json();
+    if (!data.results || !data.results.length) {
+      alert('都市が見つかりませんでした（例：東京、掛川、Yokohama など）');
+      return;
+    }
+    var r = data.results.shift();
+    document.getElementById('q').value = '';
+    fetchWeather(r.name, r.latitude, r.longitude);
+  } catch (e) {
+    alert('検索エラーが発生しました');
+  }
+}
+
+function useGPS() {
+  if (!navigator.geolocation) { alert('位置情報に非対応です'); return; }
+  document.getElementById('desc').textContent = '現在地を取得中...';
+  navigator.geolocation.getCurrentPosition(function(pos) {
+    fetchWeather('📍 現在地', pos.coords.latitude.toFixed(3), pos.coords.longitude.toFixed(3));
+  }, function() {
+    alert('位置情報の許可がオフになっています。設定から許可するか都市名で検索してね！');
+  });
+}
+
+(function init() {
+  var saved = JSON.parse(localStorage.getItem('yw_last') || 'null');
+  if (saved) fetchWeather(saved.name, saved.lat, saved.lon);
+  else fetchWeather('掛川', 34.77, 138.01);
+})();
+</script>
+</body>
+</html>
